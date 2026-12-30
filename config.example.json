@@ -1,0 +1,25 @@
+{
+  "sources": [
+    {
+      "name": "Exemple — flux RSS",
+      "url": "https://example.com/jobs.rss",
+      "type": "rss"
+    },
+    {
+      "name": "Exemple — page carrières",
+      "url": "https://example.com/careers",
+      "type": "html"
+    }
+  ],
+  "include_keywords": [
+    "Python",
+    "Stage",
+    "Alternance",
+    "Cybersécurité"
+  ],
+  "exclude_keywords": [
+    "CDI",
+    "senior"
+  ],
+  "webhook_url": ""
+}
