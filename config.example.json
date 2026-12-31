@@ -8,7 +8,9 @@
     {
       "name": "Exemple — page carrières",
       "url": "https://example.com/careers",
-      "type": "html"
+      "type": "html",
+      "link_selector": "a.job-offer",
+      "empty_selector": ".no-offers"
     }
   ],
   "include_keywords": [
