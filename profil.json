@@ -1,0 +1,24 @@
+{
+  "contracts": [
+    "Stage",
+    "Alternance"
+  ],
+  "fields": [],
+  "exclude": [
+    "senior",
+    "CDI"
+  ],
+  "degrees": [],
+  "months": [
+    0,
+    0
+  ],
+  "city": "",
+  "radius": 30,
+  "strict": false,
+  "threshold": 0,
+  "mode": "Résumé",
+  "limit": 5,
+  "disabled": [],
+  "extra": []
+}
