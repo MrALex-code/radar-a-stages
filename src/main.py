@@ -10,23 +10,22 @@ import os
 import sys
 import tempfile
 from dataclasses import dataclass
+from email.message import Message
 from pathlib import Path
-from typing import Any
-from urllib.parse import urljoin
+from typing import Any, Iterator
+from urllib.parse import parse_qsl, urlencode, urljoin, urlsplit
 
 import feedparser
 import requests
-
-try:
-    from bs4 import BeautifulSoup
-except ImportError:  # HTML sources are optional when BeautifulSoup is unavailable.
-    BeautifulSoup = None
+from bs4 import BeautifulSoup
 
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_SEEN_PATH = ROOT / "data" / "seen_offers.json"
 REQUEST_TIMEOUT = 20
+MAX_SOURCE_BYTES = 10 * 1024 * 1024
 DISCORD_EMBEDS_PER_MESSAGE = 10
+DISCORD_EMBED_TEXT_LIMIT = 6000
 USER_AGENT = "Radar-a-Stages/1.0 (+https://github.com/MrALex-code/radar-a-stages)"
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
@@ -46,7 +45,7 @@ class Offer:
         return hashlib.sha256(identity.encode("utf-8")).hexdigest()
 
 
-def load_config(path: Path) -> dict[str, Any]:
+def load_config(path: Path, *, dry_run: bool = False) -> dict[str, Any]:
     try:
         config = json.loads(path.read_text(encoding="utf-8"))
     except OSError as exc:
@@ -63,7 +62,7 @@ def load_config(path: Path) -> dict[str, Any]:
         if (
             not isinstance(source, dict)
             or not isinstance(source.get("url"), str)
-            or not source["url"].startswith(("https://", "http://"))
+            or not offer_url("", source["url"])
             or source.get("type") not in ("rss", "html")
         ):
             raise ValueError(
@@ -75,16 +74,66 @@ def load_config(path: Path) -> dict[str, Any]:
             not isinstance(item, str) or not item.strip() for item in value
         ):
             raise ValueError(f"'{field}' doit être une liste de mots-clés non vides.")
-    if not config["include_keywords"]:
+    if not config.get("include_keywords"):
         raise ValueError("'include_keywords' doit contenir au moins un mot-clé.")
 
+    # The checked-in configuration is only a template; do not report a
+    # successful scan of reserved example domains.
+    for index, source in enumerate(sources, start=1):
+        host = urlsplit(source["url"]).hostname.rstrip(".").lower()
+        if any(host == domain or host.endswith("." + domain)
+               for domain in ("example.com", "example.net", "example.org", "example", "invalid", "test")):
+            raise ValueError(f"Source #{index} : URL d'exemple, remplacez-la par une vraie source autorisée.")
+        if source["type"] == "html":
+            for field in ("link_selector", "empty_selector"):
+                if field == "empty_selector" and field not in source:
+                    continue
+                value = source.get(field)
+                if not isinstance(value, str) or not value.strip():
+                    raise ValueError(f"Source #{index} : '{field}' doit être un sélecteur CSS non vide.")
+
     webhook_url = os.environ.get("DISCORD_WEBHOOK_URL") or config.get("webhook_url")
-    if not isinstance(webhook_url, str) or not webhook_url.startswith(("https://", "http://")):
+    if not dry_run and not valid_webhook(webhook_url):
         raise ValueError(
-            "Webhook Discord manquant : définissez DISCORD_WEBHOOK_URL ou renseignez 'webhook_url'."
+            "Webhook Discord manquant ou invalide : fournissez une URL HTTPS Discord via DISCORD_WEBHOOK_URL ou 'webhook_url'."
         )
     config["webhook_url"] = webhook_url
     return config
+
+
+def valid_webhook(url: Any) -> bool:
+    if not isinstance(url, str):
+        return False
+    try:
+        parts = urlsplit(url)
+        return (
+            parts.scheme == "https"
+            and parts.hostname in {"discord.com", "discordapp.com", "ptb.discord.com", "canary.discord.com"}
+            and parts.port in (None, 443)
+            and parts.username is None
+            and parts.password is None
+            and parts.path.startswith("/api/webhooks/")
+        )
+    except ValueError:
+        return False
+
+
+def offer_url(base: str, link: str) -> str:
+    if not link:
+        return ""
+    try:
+        url = urljoin(base, link)
+        parts = urlsplit(url)
+        if (
+            parts.scheme in ("http", "https")
+            and parts.hostname
+            and parts.username is None
+            and parts.port != 0
+        ):
+            return url
+    except ValueError:
+        pass
+    return ""
 
 
 def clean_text(value: Any) -> str:
@@ -95,58 +144,83 @@ def clean_text(value: Any) -> str:
     return " ".join(str(value).split())
 
 
+def source_name(source: dict[str, Any]) -> str:
+    name = clean_text(source.get("name"))
+    if name:
+        return name
+    try:
+        return urlsplit(source["url"]).hostname or "source sans nom"
+    except ValueError:
+        return "source sans nom"
+
+
+def read_source(url: str) -> tuple[bytes, str, str | None]:
+    with requests.get(
+        url, timeout=REQUEST_TIMEOUT, headers={"User-Agent": USER_AGENT}, stream=True
+    ) as response:
+        response.raise_for_status()
+        content = bytearray()
+        for chunk in response.iter_content(chunk_size=65536):
+            if len(content) + len(chunk) > MAX_SOURCE_BYTES:
+                LOGGER.error("Source trop volumineuse (limite : 10 Mio).")
+                raise ValueError("Source trop volumineuse.")
+            content.extend(chunk)
+        # Requests defaults to ISO-8859-1 for text/html without an explicit
+        # charset; let BeautifulSoup detect the document's declared encoding.
+        encoding = response.encoding
+        if encoding and encoding.lower() == "iso-8859-1":
+            content_type = Message()
+            content_type["Content-Type"] = response.headers.get("Content-Type", "")
+            if content_type.get_param("charset") is None:
+                encoding = None
+        return bytes(content), response.url, encoding
+
+
 def fetch_rss(source: dict[str, Any]) -> list[Offer]:
-    name = clean_text(source.get("name")) or source["url"]
-    response = requests.get(
-        source["url"],
-        timeout=REQUEST_TIMEOUT,
-        headers={"User-Agent": USER_AGENT},
-    )
-    response.raise_for_status()
-    parsed = feedparser.parse(response.content)
-    if parsed.bozo and not parsed.entries:
-        raise ValueError(f"Flux RSS illisible : {parsed.bozo_exception}")
+    name = source_name(source)
+    content, base, _ = read_source(source["url"])
+    parsed = feedparser.parse(content)
+    if not parsed.version or (parsed.bozo and not parsed.entries):
+        raise ValueError("Flux RSS/Atom illisible.")
 
     offers = []
     for entry in parsed.entries:
         title = clean_text(entry.get("title"))
-        url = clean_text(entry.get("link"))
+        url = offer_url(base, clean_text(entry.get("link")))
         if title and url:
             description = clean_text(entry.get("summary") or entry.get("description"))
             offers.append(Offer(title, url, description, name))
+    if parsed.entries and not offers:
+        raise ValueError("Le flux contient des entrées mais aucune offre avec un lien valide.")
     return offers
 
 
 def fetch_html(source: dict[str, Any]) -> list[Offer]:
-    if BeautifulSoup is None:
-        raise RuntimeError("BeautifulSoup4 est requis pour analyser une source de type 'html'.")
-    response = requests.get(
-        source["url"],
-        timeout=REQUEST_TIMEOUT,
-        headers={"User-Agent": USER_AGENT},
-    )
-    response.raise_for_status()
-    soup = BeautifulSoup(response.text, "html.parser")
-    name = clean_text(source.get("name")) or source["url"]
+    content, base, encoding = read_source(source["url"])
+    soup = BeautifulSoup(content, "html.parser", from_encoding=encoding)
+    name = source_name(source)
     offers = []
-    for link in soup.find_all("a", href=True):
+    for link in soup.select(source["link_selector"]):
+        if link.name != "a" or not link.get("href"):
+            continue
         title = clean_text(link.get_text(" ", strip=True))
-        url = urljoin(response.url, link["href"])
-        if title and url.startswith(("http://", "https://")):
+        url = offer_url(base, link["href"])
+        if title and url:
             offers.append(Offer(title, url, title, name))
+    if not offers and not (source.get("empty_selector") and soup.select_one(source["empty_selector"])):
+        raise ValueError("Aucune offre ni indicateur explicite de liste vide.")
     return offers
 
 
-def fetch_source(source: dict[str, Any]) -> list[Offer]:
+def fetch_source(source: dict[str, Any]) -> list[Offer] | None:
     try:
         if source["type"] == "rss":
             return fetch_rss(source)
         return fetch_html(source)
-    except (requests.RequestException, ValueError, RuntimeError) as exc:
-        LOGGER.error("Échec de la source %s (%s): %s", source.get("name", source["url"]), source["url"], exc)
-    except Exception:
-        LOGGER.exception("Erreur inattendue sur la source %s", source.get("name", source["url"]))
-    return []
+    except Exception as exc:
+        # Source URLs and exception messages may contain private query values.
+        LOGGER.error("Échec de la source %s : %s", source_name(source), type(exc).__name__)
+    return None
 
 
 def matches_keywords(offer: Offer, included: list[str], excluded: list[str]) -> bool:
@@ -191,64 +265,98 @@ def truncate(value: str, limit: int) -> str:
 
 
 def make_embed(offer: Offer) -> dict[str, Any]:
+    title = truncate(offer.title, 256)
+    description = truncate(offer.description or "Nouvelle offre détectée.", 4096)
+    footer_limit = min(2048, DISCORD_EMBED_TEXT_LIMIT - len(title) - len(description))
     embed: dict[str, Any] = {
-        "title": truncate(offer.title, 256),
+        "title": title,
         "url": offer.url,
-        "description": truncate(offer.description or "Nouvelle offre détectée.", 4096),
+        "description": description,
         "color": 0x5865F2,
-        "footer": {"text": truncate(f"Source : {offer.source}", 2048)},
+        "footer": {"text": truncate(f"Source : {offer.source}", footer_limit)},
     }
     return embed
 
 
+def embed_batches(offers: list[Offer]) -> Iterator[list[tuple[Offer, dict[str, Any]]]]:
+    batch: list[tuple[Offer, dict[str, Any]]] = []
+    total = 0
+    for offer in offers:
+        embed = make_embed(offer)
+        size = len(embed["title"]) + len(embed["description"]) + len(embed["footer"]["text"])
+        if batch and (len(batch) == DISCORD_EMBEDS_PER_MESSAGE or total + size > DISCORD_EMBED_TEXT_LIMIT):
+            yield batch
+            batch, total = [], 0
+        batch.append((offer, embed))
+        total += size
+    if batch:
+        yield batch
+
+
 def send_offers(webhook_url: str, offers: list[Offer]) -> tuple[set[str], bool]:
     sent_keys: set[str] = set()
-    failed = False
-    for offset in range(0, len(offers), DISCORD_EMBEDS_PER_MESSAGE):
-        batch = offers[offset : offset + DISCORD_EMBEDS_PER_MESSAGE]
+    # Discord's default wait=false can return success without saving a message.
+    parts = urlsplit(webhook_url)
+    query = [(key, value) for key, value in parse_qsl(parts.query, keep_blank_values=True) if key != "wait"]
+    webhook_url = parts._replace(query=urlencode([*query, ("wait", "true")])).geturl()
+    for number, batch in enumerate(embed_batches(offers), start=1):
         try:
             response = requests.post(
                 webhook_url,
-                json={"embeds": [make_embed(offer) for offer in batch]},
+                json={"embeds": [embed for _, embed in batch], "allowed_mentions": {"parse": []}},
                 timeout=REQUEST_TIMEOUT,
+                allow_redirects=False,
             )
-            response.raise_for_status()
         except requests.RequestException as exc:
-            LOGGER.error("Échec d'envoi à Discord (lot %d): %s", offset // DISCORD_EMBEDS_PER_MESSAGE + 1, exc)
-            failed = True
-            break
-        sent_keys.update(offer.key for offer in batch)
+            # Request exceptions can include the secret webhook URL.
+            LOGGER.error("Échec d'envoi à Discord (lot %d): %s", number, type(exc).__name__)
+            return sent_keys, True
+        if response.status_code != 200:
+            LOGGER.error("Échec d'envoi à Discord (lot %d): HTTP %d", number, response.status_code)
+            return sent_keys, True
+        sent_keys.update(offer.key for offer, _ in batch)
         LOGGER.info("%d offre(s) envoyée(s) à Discord.", len(batch))
-    return sent_keys, failed
+    return sent_keys, False
 
 
-def run(config_path: Path, seen_path: Path = DEFAULT_SEEN_PATH) -> int:
-    config = load_config(config_path)
+def run(config_path: Path, seen_path: Path = DEFAULT_SEEN_PATH, *, dry_run: bool = False) -> int:
+    config = load_config(config_path, dry_run=dry_run)
     seen = load_seen(seen_path)
     candidates: dict[str, Offer] = {}
+    failures = 0
     for source in config["sources"]:
-        for offer in fetch_source(source):
+        offers = fetch_source(source)
+        if offers is None:
+            failures += 1
+            continue
+        LOGGER.info("Source %s : %d offre(s) analysée(s).", source_name(source), len(offers))
+        for offer in offers:
             if matches_keywords(offer, config["include_keywords"], config.get("exclude_keywords", [])):
                 candidates.setdefault(offer.key, offer)
 
     new_offers = [offer for key, offer in candidates.items() if key not in seen]
+    LOGGER.info("%d/%d source(s) analysée(s) avec succès.", len(config["sources"]) - failures, len(config["sources"]))
     LOGGER.info("%d nouvelle(s) offre(s) correspondante(s).", len(new_offers))
+    if dry_run:
+        LOGGER.info("Simulation : aucun envoi ni changement du fichier des offres déjà vues.")
+        return int(failures > 0)
     if not new_offers:
-        return 0
+        return int(failures > 0)
 
     sent_keys, delivery_failed = send_offers(config["webhook_url"], new_offers)
     seen.update(sent_keys)
     save_seen(seen_path, seen)
-    return 1 if delivery_failed else 0
+    return int(delivery_failed or failures > 0)
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Surveille les offres et les envoie sur Discord.")
     parser.add_argument("--config", type=Path, default=ROOT / "config.json", help="Chemin du fichier JSON de configuration.")
     parser.add_argument("--seen", type=Path, default=DEFAULT_SEEN_PATH, help="Chemin du fichier des offres déjà vues.")
+    parser.add_argument("--dry-run", action="store_true", help="Recherche sans webhook, envoi ni modification des offres déjà vues.")
     args = parser.parse_args()
     try:
-        return run(args.config, args.seen)
+        return run(args.config, args.seen, dry_run=args.dry_run)
     except ValueError as exc:
         LOGGER.error("%s", exc)
         return 1
