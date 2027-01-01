@@ -6,7 +6,18 @@ StageVigie (anciennement Radar à Stages) surveille des flux RSS et des pages ca
 
 ## Interface locale StageVigie
 
-L’interface est gratuite, sans compte, sans base de données et sans service payant. Le dépôt et sa ligne de commande d’origine restent compatibles. Depuis le dossier du dépôt, avec Python 3.10+ :
+L’interface est gratuite, sans compte, sans base de données et sans service payant. Le dépôt et sa ligne de commande d’origine restent compatibles.
+
+### Démarrer en une étape
+
+Télécharge et décompresse le dépôt, avec Python 3.10 ou plus récent déjà installé.
+
+- **Windows :** double-clique sur `Lancer_StageVigie.cmd`.
+- **macOS / Linux :** ouvre le dossier dans un terminal et lance `python3 launch.py`.
+
+Au premier lancement, le script demande ton accord avant de créer `.venv` et d’installer les dépendances gratuites. Ensuite, il ouvre StageVigie sans réinstaller les dépendances tant que leur configuration n’a pas changé. Aucun scan ni envoi automatique. Si une dépendance est cassée, lance `python launch.py --repair` (ou `python3` sur macOS/Linux) pour proposer une réinstallation ; `--setup-only` prépare sans ouvrir l’application.
+
+Le lancement manuel d’origine reste disponible pour les utilisateurs avancés :
 
 **Windows (PowerShell ou Invite de commandes)**
 ```powershell
