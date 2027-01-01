@@ -1,21 +1,37 @@
 {
   "sources": [
     {
-      "name": "Exemple — flux RSS",
-      "url": "https://example.com/jobs.rss",
-      "type": "rss"
+      "name": "BlaBlaCar",
+      "type": "lever",
+      "country": "FR",
+      "url": "https://api.lever.co/v0/postings/blablacar?mode=json"
     },
     {
-      "name": "Exemple — page carrières",
-      "url": "https://example.com/careers",
-      "type": "html"
+      "name": "Malt",
+      "type": "lever",
+      "country": "FR",
+      "url": "https://api.lever.co/v0/postings/malt?mode=json"
+    },
+    {
+      "name": "Contentsquare",
+      "type": "lever",
+      "country": "FR",
+      "url": "https://api.lever.co/v0/postings/contentsquare?mode=json"
     }
   ],
   "include_keywords": [
-    "Python",
-    "Stage",
-    "Alternance",
-    "Cybersécurité"
+    "stage",
+    "stagiaire",
+    "alternance",
+    "alternant",
+    "alternante",
+    "apprenti",
+    "apprentie",
+    "apprentissage",
+    "internship",
+    "intern",
+    "apprentice",
+    "apprenticeship"
   ],
   "exclude_keywords": [
     "CDI",
