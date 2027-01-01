@@ -53,6 +53,18 @@ def load_config(path: Path, *, dry_run: bool = False) -> dict[str, Any]:
     except json.JSONDecodeError as exc:
         raise ValueError(f"JSON invalide dans {path}: {exc}") from exc
 
+    validate_search_config(config)
+
+    webhook_url = os.environ.get("DISCORD_WEBHOOK_URL") or config.get("webhook_url")
+    if not dry_run and not valid_webhook(webhook_url):
+        raise ValueError(
+            "Webhook Discord manquant ou invalide : fournissez une URL HTTPS Discord via DISCORD_WEBHOOK_URL ou 'webhook_url'."
+        )
+    config["webhook_url"] = webhook_url
+    return config
+
+
+def validate_search_config(config: Any) -> None:
     if not isinstance(config, dict):
         raise ValueError("La configuration doit être un objet JSON.")
     sources = config.get("sources")
@@ -91,14 +103,6 @@ def load_config(path: Path, *, dry_run: bool = False) -> dict[str, Any]:
                 value = source.get(field)
                 if not isinstance(value, str) or not value.strip():
                     raise ValueError(f"Source #{index} : '{field}' doit être un sélecteur CSS non vide.")
-
-    webhook_url = os.environ.get("DISCORD_WEBHOOK_URL") or config.get("webhook_url")
-    if not dry_run and not valid_webhook(webhook_url):
-        raise ValueError(
-            "Webhook Discord manquant ou invalide : fournissez une URL HTTPS Discord via DISCORD_WEBHOOK_URL ou 'webhook_url'."
-        )
-    config["webhook_url"] = webhook_url
-    return config
 
 
 def valid_webhook(url: Any) -> bool:
@@ -176,9 +180,9 @@ def read_source(url: str) -> tuple[bytes, str, str | None]:
         return bytes(content), response.url, encoding
 
 
-def fetch_rss(source: dict[str, Any]) -> list[Offer]:
+def fetch_rss(source: dict[str, Any], *, reader=None) -> list[Offer]:
     name = source_name(source)
-    content, base, _ = read_source(source["url"])
+    content, base, _ = (reader or read_source)(source["url"])
     parsed = feedparser.parse(content)
     if not parsed.version or (parsed.bozo and not parsed.entries):
         raise ValueError("Flux RSS/Atom illisible.")
@@ -195,8 +199,8 @@ def fetch_rss(source: dict[str, Any]) -> list[Offer]:
     return offers
 
 
-def fetch_html(source: dict[str, Any]) -> list[Offer]:
-    content, base, encoding = read_source(source["url"])
+def fetch_html(source: dict[str, Any], *, reader=None) -> list[Offer]:
+    content, base, encoding = (reader or read_source)(source["url"])
     soup = BeautifulSoup(content, "html.parser", from_encoding=encoding)
     name = source_name(source)
     offers = []
@@ -212,11 +216,11 @@ def fetch_html(source: dict[str, Any]) -> list[Offer]:
     return offers
 
 
-def fetch_source(source: dict[str, Any]) -> list[Offer] | None:
+def fetch_source(source: dict[str, Any], *, reader=None) -> list[Offer] | None:
     try:
         if source["type"] == "rss":
-            return fetch_rss(source)
-        return fetch_html(source)
+            return fetch_rss(source, reader=reader)
+        return fetch_html(source, reader=reader)
     except Exception as exc:
         # Source URLs and exception messages may contain private query values.
         LOGGER.error("Échec de la source %s : %s", source_name(source), type(exc).__name__)

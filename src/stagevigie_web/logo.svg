@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48" role="img" aria-label="StageVigie">
+  <rect width="48" height="48" rx="12" fill="#c6f096"/>
+  <path d="M36 13A16 16 0 1 0 39 31M30 19A9 9 0 1 0 32 28" fill="none" stroke="#122c2a" stroke-width="2.8" stroke-linecap="round"/>
+  <path d="m24 24 13-13" stroke="#122c2a" stroke-width="3.2" stroke-linecap="round"/>
+  <circle cx="24" cy="24" r="3" fill="#122c2a"/>
+  <circle cx="35.5" cy="35.5" r="3" fill="#122c2a"/>
+</svg>
