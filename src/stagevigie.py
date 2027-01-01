@@ -54,12 +54,14 @@ def public_target(url: str):
     addresses = []
     for answer in answers:
         ip = ipaddress.ip_address(answer[4][0])
-        if not ip.is_global or ip.is_multicast or getattr(ip, "ipv4_mapped", None):
+        if (not ip.is_global or ip.is_multicast or ip.is_reserved
+                or getattr(ip, "ipv4_mapped", None) or getattr(ip, "sixtofour", None)
+                or getattr(ip, "teredo", None)):
             raise ValueError("La source ne résout pas uniquement vers des adresses publiques.")
         addresses.append(str(ip))
     if not addresses:
         raise ValueError("Source introuvable.")
-    return parts, host, port, addresses[0]
+    return parts, host, port, next((address for address in addresses if ":" not in address), addresses[0])
 
 
 def public_read(url: str) -> tuple[bytes, str, str | None]:
@@ -97,7 +99,11 @@ def public_read(url: str) -> tuple[bytes, str, str | None]:
             while True:
                 if time.monotonic() > deadline:
                     raise TimeoutError("Délai de la source dépassé.")
-                chunk = response.read(65536, decode_content=False)
+                # read1 returns available bytes rather than waiting to fill a full
+                # chunk; check the deadline even on a slow-drip HTTP response.
+                read1 = getattr(response, "read1", None)
+                chunk = (read1(65536, decode_content=False) if read1 else
+                         response.read(1, decode_content=False))
                 if not chunk:
                     break
                 content.extend(chunk)

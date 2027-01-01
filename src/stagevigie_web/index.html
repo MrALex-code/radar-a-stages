@@ -16,9 +16,9 @@
     <div class="logo"><img src="/logo.svg" width="48" height="48" alt=""><div>StageVigie<small>Veille à stages</small></div></div>
     <nav aria-label="Mon espace">
       <p class="eyebrow">Mon espace</p>
-      <button data-page="overview" aria-current="page"><span aria-hidden="true">⌂</span> Vue d’ensemble</button>
-      <button data-page="sources"><span aria-hidden="true">☷</span> Sources &amp; filtres</button>
-      <button data-page="alerts"><span aria-hidden="true">♧</span> Alertes Discord</button>
+      <button data-page="overview" aria-current="page"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11 12 4l9 7v9h-6v-6H9v6H3z"/></svg> Vue d’ensemble</button>
+      <button data-page="sources"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5h12M8 12h12M8 19h12M4 5h.01M4 12h.01M4 19h.01"/></svg> Sources &amp; filtres</button>
+      <button data-page="alerts"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 18h14l-2-4V9a5 5 0 0 0-10 0v5zM10 21h4"/></svg> Alertes Discord</button>
     </nav>
     <div class="sidefooter"><b>Pas d’abonnement.</b><br>Open source · MIT<br>Exécution locale, sans compte.</div>
   </aside>
@@ -31,8 +31,8 @@
       </div>
       <div id="demo-banner" class="notice demo-notice" hidden><strong>Mode démonstration.</strong> Ces annonces sont fictives. Aucun site consulté, aucun suivi enregistré.</div>
       <div class="stats">
-        <article class="stat"><strong id="count-offers">0</strong><span>Offres dans la recherche</span></article>
-        <article class="stat"><strong id="count-sources">0</strong><span>Sources configurées</span></article>
+        <article class="stat"><strong id="count-offers">0</strong><span id="label-offers">Offres dans la recherche</span></article>
+        <article class="stat"><strong id="count-sources">0</strong><span id="label-sources">Sources configurées</span></article>
         <article class="stat"><strong id="count-tracked">0</strong><span>Offres dans ton suivi</span></article>
       </div>
       <div id="scan-message" class="feedback" role="status" aria-live="polite"></div>

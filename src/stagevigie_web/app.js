@@ -244,6 +244,8 @@ function renderOffers() {
   } else visible.forEach(offer=>container.append(offerCard(offer,!current.some(c=>c.id===offer.id))));
   $("count-offers").textContent = String(current.length);
   $("count-sources").textContent = demo ? "2" : String(sources.length);
+  $("label-offers").textContent = demo ? "Offres dans la démo" : "Offres dans la recherche";
+  $("label-sources").textContent = demo ? "Sources fictives" : "Sources configurées";
   $("count-tracked").textContent = demo ? "0" : String(Object.keys(tracked).length);
   $("results-label").textContent = demo ? "FICTIF" : resultLabel;
 }

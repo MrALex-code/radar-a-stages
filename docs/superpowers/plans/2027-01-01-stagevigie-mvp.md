@@ -27,20 +27,25 @@
 
 ### Task 1: HTTP and scan engine
 Files: src/main.py (optional reader and shared config validation), src/stagevigie.py, tests/test_stagevigie.py.
-- [ ] Write RED tests for validated scan returning offers + source status, no webhook or seen writes, exact server guard, large payload, public IP/redirect boundary.
-- [ ] Run tests against base and confirm RED.
-- [ ] Add validate_search_config(config), reader injection and scan(config) returning {sources, offers, truncated}; use existing Offer/matches_keywords and no seen file.
-- [ ] Implement make_server(port=8765): public assets allowlist, GET /api/session, POST /api/scan with strict headers + bounded JSON. Public reader pins globally routable addresses, no proxy/automatic redirects; bounded source time/body.
-- [ ] Run full unittest suite and commit.
+- [x] Write RED tests for validated scan returning offers + source status, no webhook or seen writes, exact server guard, large payload, public IP/redirect boundary.
+- [x] Run tests against base and confirm RED.
+- [x] Add validate_search_config(config), reader injection and scan(config) returning {sources, offers, truncated}; use existing Offer/matches_keywords and no seen file.
+- [x] Implement make_server(port=8765): public assets allowlist, GET /api/session, POST /api/scan with strict headers + bounded JSON. Public reader pins globally routable addresses, no proxy/automatic redirects; bounded source time/body.
+- [x] Run full unittest suite and commit.
 
 ### Task 2: UI
 Files: src/stagevigie_web/index.html, app.css, app.js, logo.svg.
-- [ ] Add frontend markup checks and syntax test; render with static server.
-- [ ] Implement approved dashboard; explicit source add/remove and scan/test, local status/select/search, demo separation, config export and optional alert instructions.
-- [ ] Validate browser workflow if browser tooling available; no network to real sources during testing.
-- [ ] Run full suite and commit.
+- [x] Add frontend markup checks and syntax test; render with static server.
+- [x] Implement approved dashboard; explicit source add/remove and scan/test, local status/select/search, demo separation, config export and optional alert instructions.
+- [x] Validate browser workflow if browser tooling available; no network to real sources during testing.
+- [x] Run full suite and commit.
 
 ### Task 3: product handoff
 Files: README.md, this plan.
-- [ ] Document commands for Windows/macOS/Linux, source limits, privacy, optional automation and limitations; no automatic alert activation.
-- [ ] Final full tests, syntax, Git diff check, review and commit.
+- [x] Document commands for Windows/macOS/Linux, source limits, privacy, optional automation and limitations; no automatic alert activation.
+- [x] Final full tests, syntax, Git diff check, review and commit.
+
+## Verification ledger
+- Task 1: RED (new module absent), GREEN scan/API guards and parser reuse; 35 tests after assets; subsequent bounded-reader RED 2 tests, GREEN 37 total.
+- Task 2: approved logo SHA-256 verified; actual Chromium with local-only synthetic RSS and HTML fixtures: demo separation, export, scan, search, tracking persistence, keyboard focus, subset and stale result labels, 390px mobile overflow check, no browser page errors.
+- Task 3: README launch and optional browser QA documented. No external sources or Discord contacted, no workflow or repository publication. Independent final review is performed by parent before remote action.

@@ -66,6 +66,34 @@ class PublicReaderTests(unittest.TestCase):
 
     @patch("src.stagevigie.socket.getaddrinfo")
     @patch("src.stagevigie.urllib3.HTTPSConnectionPool")
+    def test_reader_checks_deadline_after_each_available_chunk(self, pool, dns):
+        dns.return_value = [(socket.AF_INET, socket.SOCK_STREAM, 0, "", ("8.8.8.8",443))]
+        response = pool.return_value.request.return_value
+        response.status = 200
+        response.headers = {"Content-Type": "text/html; charset=utf-8"}
+        response.read1.side_effect = [b"<html>", b"</html>", b""]
+        response.read.side_effect = AssertionError("read() can wait to fill an entire chunk")
+        self.assertEqual(public_read(SOURCE["url"]), (b"<html></html>", SOURCE["url"], "utf-8"))
+        self.assertEqual(response.read1.call_count, 3)
+
+    @patch("src.stagevigie.socket.getaddrinfo")
+    @patch("src.stagevigie.urllib3.HTTPSConnectionPool")
+    def test_reader_rejects_oversize_or_unexpected_compression(self, pool, dns):
+        dns.return_value = [(socket.AF_INET, socket.SOCK_STREAM, 0, "", ("8.8.8.8",443))]
+        response = pool.return_value.request.return_value
+        response.status = 200
+        response.headers = {"Content-Encoding": "gzip"}
+        with self.assertRaises(ValueError):
+            public_read(SOURCE["url"])
+        response.read1.assert_not_called()
+        response.headers = {}
+        response.read1.return_value = b"x" * (2 * 1024 * 1024 + 1)
+        with self.assertRaises(ValueError):
+            public_read(SOURCE["url"])
+        self.assertEqual(response.read1.call_count, 1)
+
+    @patch("src.stagevigie.socket.getaddrinfo")
+    @patch("src.stagevigie.urllib3.HTTPSConnectionPool")
     def test_pins_public_ip_and_rejects_redirect_to_private_dns(self, pool, dns):
         dns.side_effect = [[(socket.AF_INET, socket.SOCK_STREAM, 0, "", ("8.8.8.8",443))],
                            [(socket.AF_INET, socket.SOCK_STREAM, 0, "", ("127.0.0.1",443))]]
