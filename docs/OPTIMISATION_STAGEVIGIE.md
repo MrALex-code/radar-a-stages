@@ -33,3 +33,11 @@ Utiliser le serveur synthétique fourni : `python -m tests.browser_stagevigie_fi
 - GREEN : test Chromium du jeu 250 + 500, toutes les 25 pages jusqu'à la dernière, filtres, compteur, état/focus, sauvegarde facultative, restauration, suppression, refus des URL sensibles et zéro requête implicite.
 - 37/37 tests Python historiques et MVP ; test Chromium précédent toujours vert, incluant mise en page à 390 px.
 - Pas de télémétrie, de collecte distante ni de promesse de gain de durée réseau : optimisation du rendu seulement.
+
+## Seconde mesure indépendante
+
+Même fixture, même Chromium 158, 3 tours × 9 mesures par filtre : médiane des médianes de 193,6 → 8,1 ms (filtre vide) et 95,4 → 7,5 ms (Python), avec 9 000 → 360 nœuds pour le filtre vide. Les valeurs absolues varient mais confirment la réduction de charge. Les deux parcours navigateur ont également réussi. Ces chiffres décrivent uniquement le rendu synthétique, pas la vitesse de recherche sur Internet.
+
+## Lancement simplifié
+
+Environnement neuf Linux testé : accord explicite, installation réussie, deuxième exécution `--setup-only` sans nouvelle installation, démarrage du serveur local et réponse HTTP 200. Le lanceur `.cmd` est fourni pour Windows ; il n'a pas été exécuté dans une session Windows native lors de cette validation. Les tests isolés simulent refus, manifeste changé, marqueur endommagé et échec/réparation.
