@@ -62,6 +62,17 @@ class LaunchTests(unittest.TestCase):
         self.assertIn('--force-reinstall', self.calls[0])
         self.assertEqual(len(self.calls), 1)
 
+    def test_damaged_stamp_requires_consent_and_can_recover(self):
+        self.assertEqual(self.run_launcher(['--setup-only']), 0)
+        self.stamp.write_bytes(b'\xff')
+        self.calls.clear()
+        self.assertEqual(self.run_launcher(['--setup-only'], 'non'), 0)
+        self.assertEqual(self.stamp.read_bytes(), b'\xff')
+        self.assertEqual(self.calls, [])
+        self.assertEqual(self.run_launcher(['--setup-only']), 0)
+        self.assertEqual(self.calls[0][1:3], ['-m','pip'])
+        self.assertEqual(len(self.stamp.read_text(encoding='ascii').strip()), 64)
+
     def test_failed_install_does_not_mark_ready(self):
         self.assertEqual(self.run_launcher(['--setup-only']), 0)
         self.calls.clear()

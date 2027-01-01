@@ -33,8 +33,13 @@ def main(argv=None, *, root=None):
     stamp = env / STAMP
     try:
         wanted = hashlib.sha256((root / DEPENDENCY_FILE).read_bytes()).hexdigest()
-        ready = python.is_file() and stamp.is_file() and stamp.read_text(encoding="ascii").strip() == wanted
-        if args.repair or not ready:
+        ready = False
+        if not args.repair and python.is_file() and stamp.is_file():
+            try:
+                ready = stamp.read_text(encoding="ascii").strip() == wanted
+            except (OSError, UnicodeError):
+                pass  # An interrupted or damaged marker is not a ready setup.
+        if not ready:
             print(f"{APP_NAME} doit préparer ses dépendances Python gratuites dans .venv. Une connexion Internet peut être nécessaire.")
             try:
                 consent = input("Continuer l’installation locale ? [o/N] ").strip().casefold()
