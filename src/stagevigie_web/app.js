@@ -8,8 +8,11 @@ const sampleOffers = [
   {id:"demo-3", title:"Alternance – Cybersécurité", source:"Entreprise exemple · Lille · RSS", description:"Annonce fictive de sécurité."}
 ];
 const storageKey = "stagevigie-tracking-v1";
+const configStorageKey = "stagevigie-config-v1";
 let sources = [], offers = [], sourceResults = new Map(), editIndex = -1, demo = false, busy = false;
 let resultLabel = "RECHERCHE + SUIVI";
+const pageSize = 30;
+let resultPage = 0;
 let tracked = Object.create(null), storageWarning = false;
 try {
   const saved = JSON.parse(localStorage.getItem(storageKey) || "{}");
@@ -228,7 +231,8 @@ function renderOffers() {
   const container = $("offers");
   container.replaceChildren();
   const current = demo ? sampleOffers : offers;
-  const combined = demo ? sampleOffers : [...current, ...Object.values(tracked).filter(o=>!current.some(c=>c.id===o.id))];
+  const currentIds = new Set(current.map(offer => offer.id));
+  const combined = demo ? sampleOffers : [...current, ...Object.values(tracked).filter(o=>!currentIds.has(o.id))];
   const query = $("search-results").value.trim().toLocaleLowerCase("fr");
   const filter = $("status-filter").value;
   const visible = combined.filter(offer => {
@@ -236,12 +240,23 @@ function renderOffers() {
     return (filter === "all" || filter === state) &&
       [offer.title,offer.source,offer.description].some(s=>s.toLocaleLowerCase("fr").includes(query));
   });
+  const lastPage = Math.max(0, Math.ceil(visible.length / pageSize) - 1);
+  resultPage = Math.min(resultPage, lastPage);
+  const start = resultPage * pageSize;
+  const end = Math.min(start + pageSize, visible.length);
   if (!visible.length) {
     const empty = element("div",undefined,"empty");
     empty.append(element("strong",combined.length ? "Aucun résultat pour ce filtre." : "Tes prochaines pistes seront ici."),
       element("p",combined.length ? "Essaie un autre filtre ou mot-clé." : "Configure une source et lance une recherche, ou explore la démo."));
     container.append(empty);
-  } else visible.forEach(offer=>container.append(offerCard(offer,!current.some(c=>c.id===offer.id))));
+  } else {
+    const fragment = document.createDocumentFragment();
+    visible.slice(start,end).forEach(offer=>fragment.append(offerCard(offer,!currentIds.has(offer.id))));
+    container.append(fragment);
+  }
+  $("pagination-label").textContent = visible.length ? (start+1) + "–" + end + " sur " + visible.length : "0 offre";
+  $("previous-results").disabled = resultPage === 0;
+  $("next-results").disabled = resultPage === lastPage;
   $("count-offers").textContent = String(current.length);
   $("count-sources").textContent = demo ? "2" : String(sources.length);
   $("label-offers").textContent = demo ? "Offres dans la démo" : "Offres dans la recherche";
@@ -250,10 +265,23 @@ function renderOffers() {
   $("results-label").textContent = demo ? "FICTIF" : resultLabel;
 }
 function render() { renderOffers(); renderSources(); }
-$("search-results").addEventListener("input", renderOffers);
-$("status-filter").addEventListener("change", renderOffers);
+function resetResultsPage() { resultPage = 0; renderOffers(); }
+$("search-results").addEventListener("input", resetResultsPage);
+$("status-filter").addEventListener("change", resetResultsPage);
+$("previous-results").addEventListener("click", () => changePage(-1));
+$("next-results").addEventListener("click", () => changePage(1));
+function changePage(delta) {
+  resultPage = Math.max(0, resultPage + delta);
+  renderOffers();
+  // Move to the first result after changing page, rather than the bottom of the next page.
+  const heading = $("offer-heading");
+  heading.setAttribute("tabindex","-1");
+  heading.focus();
+  heading.scrollIntoView({block:"start"});
+}
 function setDemo(on) {
   demo = on;
+  resultPage = 0;
   $("demo-toggle").textContent = demo ? "Quitter la démo" : "Démo sans réseau";
   $("demo-toggle").setAttribute("aria-pressed", String(demo));
   $("demo-banner").hidden = !demo;
@@ -290,6 +318,7 @@ async function runScan(list=sources, testing=false) {
     const result = await response.json();
     if (!response.ok) throw new Error(result.error || "Recherche impossible.");
     offers = result.offers;
+    resultPage = 0;
     resultLabel = testing ? "TEST D’UNE SOURCE + SUIVI" : "RECHERCHE + SUIVI";
     config.sources.forEach((source,index)=>sourceResults.set(sourceKey(source),result.sources[index]));
     const failed = result.sources.filter(s=>s.status!=="ok").length;
@@ -322,29 +351,78 @@ $("export").addEventListener("click",()=>{
     message("config-message","Configuration exportée, sans webhook. Aucun envoi.");
   } catch (error) { message("config-message",error.message,true); }
 });
+function normalizeConfig(data) {
+  if (!data || !Array.isArray(data.sources) || data.sources.length > 8 ||
+      !Array.isArray(data.include_keywords) || (!Array.isArray(data.exclude_keywords) && data.exclude_keywords !== undefined)) {
+    throw new Error("Le format de configuration est invalide.");
+  }
+  const check = items => {
+    if (items.length > 40 || items.some(x=>typeof x!=="string" || !x.trim() || x.length>200 || /[,\n]/.test(x))) {
+      throw new Error("Liste de mots-clés invalide.");
+    }
+    return items;
+  };
+  return {sources:data.sources.map(validateSource), include_keywords:check(data.include_keywords),
+    exclude_keywords:check(data.exclude_keywords || [])};
+}
+function applyConfig(data) {
+  sources = data.sources;
+  $("include").value = data.include_keywords.join(", ");
+  $("exclude").value = data.exclude_keywords.join(", ");
+  sourceResults.clear();
+  resetForm();
+}
+function safeLocalConfig(config) {
+  for (const source of config.sources) {
+    const url = safeLink(source.url);
+    const path = url ? decodeURIComponent(url.pathname) : "";
+    if (!url || url.search || url.hash ||
+        /(?:^|\/)(?:tokens?|secrets?|api[-_]?key|credentials?|webhooks?|auth)(?:\/|$)/i.test(path)) {
+      throw new Error("La copie locale accepte uniquement des adresses publiques sans paramètre, fragment ou chemin d’authentification. Aucun secret enregistré.");
+    }
+  }
+  return config;
+}
+$("save-config-local").addEventListener("click",()=>{
+  try {
+    const config = safeLocalConfig(configFor());
+    localStorage.setItem(configStorageKey,JSON.stringify(config));
+    $("settings-local-status").textContent = "Copie locale enregistrée. Elle sera restaurée au prochain démarrage.";
+    message("config-message","Configuration conservée dans ce navigateur, sans lancer de recherche.");
+  } catch(error) {
+    message("config-message",error.message || "Impossible d’enregistrer la copie locale.",true);
+  }
+});
+$("clear-config-local").addEventListener("click",()=>{
+  try {
+    localStorage.removeItem(configStorageKey);
+    $("settings-local-status").textContent = "Aucune copie locale.";
+    message("config-message","Copie locale oubliée. La configuration de cet onglet reste disponible.");
+  } catch(_) {
+    message("config-message","Impossible d’effacer la copie locale dans ce navigateur.",true);
+  }
+});
+function restoreLocalConfig() {
+  try {
+    const raw = localStorage.getItem(configStorageKey);
+    if (!raw) return;
+    applyConfig(safeLocalConfig(normalizeConfig(JSON.parse(raw))));
+    $("settings-local-status").textContent = "Copie locale restaurée. Aucun site consulté.";
+  } catch(_) {
+    $("settings-local-status").textContent = "Copie locale inaccessible ou invalide. Tu peux l’oublier et recommencer.";
+  }
+}
 $("import-config").addEventListener("change",async event=>{
   const file = event.target.files[0];
   if (!file) return;
   try {
     if (file.size > 32768) throw new Error("Fichier trop volumineux (32 Kio maximum).");
-    const data = JSON.parse(await file.text());
-    if (!data || !Array.isArray(data.sources) || data.sources.length > 8 ||
-      !Array.isArray(data.include_keywords) || (!Array.isArray(data.exclude_keywords) && data.exclude_keywords !== undefined)) throw new Error("Le format de configuration est invalide.");
-    const check = items => {
-      if (items.length > 40 || items.some(x=>typeof x!=="string" || !x.trim() || x.length>200 || /[,\n]/.test(x))) throw new Error("Liste de mots-clés invalide.");
-      return items.join(", ");
-    };
-    const nextSources = data.sources.map(validateSource);
-    const include = check(data.include_keywords), exclude = check(data.exclude_keywords || []);
-    sources = nextSources;
-    $("include").value = include;
-    $("exclude").value = exclude;
-    sourceResults.clear();
-    resetForm();
+    applyConfig(normalizeConfig(JSON.parse(await file.text())));
     message("config-message","Configuration importée. Aucun webhook conservé et aucune source consultée.");
     render();
   } catch (error) { message("config-message",error.message,true); }
   finally { event.target.value = ""; }
 });
+restoreLocalConfig();
 render();
 if (storageWarning) message("scan-message","Le stockage du navigateur est indisponible : le suivi pourrait ne pas être conservé.",true);

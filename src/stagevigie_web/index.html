@@ -41,7 +41,12 @@
           <div class="panelhead"><h2 id="offer-heading">Offres repérées</h2><span id="results-label" class="tag">RECHERCHE</span></div>
           <div class="filters"><label>Rechercher dans les résultats<input id="search-results" type="search" placeholder="Python, Paris…" maxlength="120"></label>
           <label>Afficher<select id="status-filter"><option value="all">Toutes</option><option value="new">À découvrir</option><option value="favorite">Favoris</option><option value="save">À revoir</option><option value="applied">Candidatures envoyées</option><option value="reject">Écartées</option></select></label></div>
-          <div id="offers" aria-live="polite"></div>
+          <div id="offers"></div>
+          <div class="pagination" aria-label="Pagination des offres">
+            <button type="button" class="secondary" id="previous-results" aria-label="Page précédente">← Précédent</button>
+            <span id="pagination-label" role="status" aria-live="polite">0 offre</span>
+            <button type="button" class="secondary" id="next-results" aria-label="Page suivante">Suivant →</button>
+          </div>
           <p class="footline">Ton suivi est enregistré dans ce navigateur uniquement. Un résultat conservé d’une recherche précédente n’est pas garanti encore disponible.</p>
         </section>
         <aside>
@@ -77,7 +82,13 @@
           <p class="note">Au moins un mot inclus et aucun mot exclu. Casse ignorée ; les mots sont recherchés dans le titre et la description. 40 mots maximum par champ, 200 caractères chacun.</p>
           <div class="actions"><button id="scan-from-sources" class="primary">Rechercher les offres</button><button id="export" class="secondary">Exporter config.json</button></div>
           <label for="import-config">Importer une configuration existante (JSON)</label><input id="import-config" type="file" accept=".json,application/json">
-          <p class="note">L’import ignore le webhook. Les sources restent dans cet onglet : exporte le fichier pour les réutiliser. Ne publie jamais de données privées dans un dépôt public.</p>
+          <p class="note">L’import ignore le webhook. Tu peux conserver le fichier JSON ou enregistrer volontairement une copie dans ce navigateur.</p>
+          <div class="notice">
+            <h3>Retrouver ma configuration</h3>
+            <p class="note">Facultatif. Garde tes sources publiques et critères dans ce navigateur, sans lancer de recherche au démarrage. Aucun webhook, URL avec paramètres, fragment ou identifiant privé ne doit être enregistré. Les modifications suivantes ne sont pas sauvegardées automatiquement.</p>
+            <div class="actions"><button id="save-config-local" type="button" class="secondary">Enregistrer sur cet appareil</button><button id="clear-config-local" type="button" class="ghost">Oublier la copie locale</button></div>
+            <p class="note" id="settings-local-status" role="status">Aucune copie locale.</p>
+          </div>
           <div id="config-message" class="feedback" role="status" aria-live="polite"></div>
         </section>
       </div>
