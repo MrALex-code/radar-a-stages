@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="StageVigie, ton outil local de veille à stages.">
+  <title>StageVigie — Mon espace</title>
+  <link rel="icon" href="/logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/app.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#workspace">Aller au contenu</a>
+<div class="shell">
+  <aside class="side">
+    <div class="logo"><img src="/logo.svg" width="48" height="48" alt=""><div>StageVigie<small>Veille à stages</small></div></div>
+    <nav aria-label="Mon espace">
+      <p class="eyebrow">Mon espace</p>
+      <button data-page="overview" aria-current="page"><span aria-hidden="true">⌂</span> Vue d’ensemble</button>
+      <button data-page="sources"><span aria-hidden="true">☷</span> Sources &amp; filtres</button>
+      <button data-page="alerts"><span aria-hidden="true">♧</span> Alertes Discord</button>
+    </nav>
+    <div class="sidefooter"><b>Pas d’abonnement.</b><br>Open source · MIT<br>Exécution locale, sans compte.</div>
+  </aside>
+  <main class="workspace" id="workspace">
+    <header class="topline"><span class="breadcrumb">StageVigie / <span id="page-title">Mon espace</span></span><span class="status">● Local · Alertes inactives</span></header>
+    <section id="overview" class="screen" aria-labelledby="overview-title">
+      <div class="hero">
+        <div><p class="eyebrow accent">Ta veille, à ton rythme</p><h1 id="overview-title">De nouvelles pistes.</h1><p class="sub">Surveille les sites carrière de ton choix, puis conserve les offres qui te correspondent.</p></div>
+        <div class="actions"><button id="demo-toggle" class="secondary" aria-pressed="false">Démo sans réseau</button><button id="scan" class="primary">Rechercher les offres</button></div>
+      </div>
+      <div id="demo-banner" class="notice demo-notice" hidden><strong>Mode démonstration.</strong> Ces annonces sont fictives. Aucun site consulté, aucun suivi enregistré.</div>
+      <div class="stats">
+        <article class="stat"><strong id="count-offers">0</strong><span>Offres dans la recherche</span></article>
+        <article class="stat"><strong id="count-sources">0</strong><span>Sources configurées</span></article>
+        <article class="stat"><strong id="count-tracked">0</strong><span>Offres dans ton suivi</span></article>
+      </div>
+      <div id="scan-message" class="feedback" role="status" aria-live="polite"></div>
+      <div class="content">
+        <section class="panel" aria-labelledby="offer-heading">
+          <div class="panelhead"><h2 id="offer-heading">Offres repérées</h2><span id="results-label" class="tag">RECHERCHE</span></div>
+          <div class="filters"><label>Rechercher dans les résultats<input id="search-results" type="search" placeholder="Python, Paris…" maxlength="120"></label>
+          <label>Afficher<select id="status-filter"><option value="all">Toutes</option><option value="new">À découvrir</option><option value="favorite">Favoris</option><option value="save">À revoir</option><option value="applied">Candidatures envoyées</option><option value="reject">Écartées</option></select></label></div>
+          <div id="offers" aria-live="polite"></div>
+          <p class="footline">Ton suivi est enregistré dans ce navigateur uniquement. Un résultat conservé d’une recherche précédente n’est pas garanti encore disponible.</p>
+        </section>
+        <aside>
+          <section class="panel"><div class="panelhead"><h2>Sources</h2><span id="source-badge" class="tag">0</span></div><div id="dashboard-sources"></div>
+          <button class="secondary wide" data-page="sources">Configurer mes sources →</button></section>
+          <div class="notice"><b>Discord, sans bruit.</b><br>Cette interface ne transmet aucune notification. La veille automatique reste facultative et se configure séparément.</div>
+        </aside>
+      </div>
+    </section>
+    <section id="sources" class="screen" aria-labelledby="sources-title" hidden>
+      <div class="hero"><div><p class="eyebrow accent">Personnaliser</p><h1 id="sources-title">Sources &amp; filtres</h1><p class="sub">Ajoute jusqu’à 8 sources publiques. Les sites sont contactés uniquement lorsque tu lances volontairement un test ou une recherche.</p></div></div>
+      <div class="content">
+        <section class="panel setup">
+          <h2 id="source-form-title">Ajouter une source</h2>
+          <form id="source-form" class="setup">
+            <label>Nom de la source<input id="source-name" required type="text" maxlength="120" placeholder="Entreprise ou jobboard"></label>
+            <label>Adresse du flux ou de la page<input id="source-url" required type="url" maxlength="2048" placeholder="https://entreprise.fr/carrieres"></label>
+            <p class="note">Adresse publique HTTP(S), sans identifiants ni jetons privés. Respecte les conditions du site.</p>
+            <label>Type de source<select id="source-type"><option value="rss">Flux RSS / Atom</option><option value="html">Page HTML statique</option></select></label>
+            <div class="setup" id="html-fields" hidden>
+              <label>Sélecteur CSS des liens d’offres<input id="link-selector" type="text" maxlength="240" placeholder="a.job-offer"></label>
+              <label>Marqueur de liste vide (facultatif)<input id="empty-selector" type="text" maxlength="240" placeholder=".no-offers"></label>
+              <p class="note">Le sélecteur doit désigner les liens des annonces, pas le menu. Les pages chargées par JavaScript ne sont pas prises en charge.</p>
+            </div>
+            <div class="actions"><button id="add-source" class="primary" type="submit">Ajouter</button><button id="cancel-edit" class="secondary" type="button" hidden>Annuler</button></div>
+          </form>
+          <div><h2>Mes sources</h2><div id="source-list"></div></div>
+        </section>
+        <section class="panel setup">
+          <h2>Tes critères</h2>
+          <label>Mots à inclure (séparés par une virgule)<textarea id="include" maxlength="8000">Stage, Alternance</textarea></label>
+          <label>Mots à exclure<textarea id="exclude" maxlength="8000">CDI, Senior</textarea></label>
+          <p class="note">Au moins un mot inclus et aucun mot exclu. Casse ignorée ; les mots sont recherchés dans le titre et la description. 40 mots maximum par champ, 200 caractères chacun.</p>
+          <div class="actions"><button id="scan-from-sources" class="primary">Rechercher les offres</button><button id="export" class="secondary">Exporter config.json</button></div>
+          <label for="import-config">Importer une configuration existante (JSON)</label><input id="import-config" type="file" accept=".json,application/json">
+          <p class="note">L’import ignore le webhook. Les sources restent dans cet onglet : exporte le fichier pour les réutiliser. Ne publie jamais de données privées dans un dépôt public.</p>
+          <div id="config-message" class="feedback" role="status" aria-live="polite"></div>
+        </section>
+      </div>
+    </section>
+    <section id="alerts" class="screen" aria-labelledby="alerts-title" hidden>
+      <div class="hero"><div><h1 id="alerts-title">Alertes Discord</h1><p class="sub">Une option externe, à activer toi-même. Rien n’est envoyé depuis StageVigie.</p></div></div>
+      <div class="content">
+        <section class="panel"><h2>Activer ta veille</h2>
+          <ol class="steps"><li><strong>Vérifie tes sources.</strong><p>Effectue une recherche depuis StageVigie, puis exporte ton fichier config.json.</p></li>
+          <li><strong>Crée ton webhook Discord.</strong><p>Paramètres du salon → Intégrations → Webhooks. Garde son URL secrète.</p></li>
+          <li><strong>Configure GitHub Actions.</strong><p>Dans ton propre fork, renseigne le fichier config.example.json avec tes sources publiques. Dans Settings → Secrets and variables → Actions, ajoute DISCORD_WEBHOOK_URL.</p></li>
+          <li><strong>Active seulement après vérification.</strong><p>Le workflow existant peut être lancé manuellement et prévoit un scan toutes les 6 heures. Il mémorise uniquement les offres confirmées par Discord.</p></li></ol>
+        </section>
+        <section class="panel"><div class="panelhead"><h2>Exemple de notification</h2><span class="tag">FICTIF</span></div><div class="notice"><strong>Stage – Développement Python</strong><br>Entreprise exemple · Lyon<br>Source : page carrière<br>Consulter l’offre d’origine ↗</div><p class="footline">Aucun champ de webhook dans cette interface : tes secrets restent dans les paramètres GitHub ou dans ton environnement local.</p></section>
+      </div>
+    </section>
+  </main>
+</div>
+<noscript>StageVigie nécessite JavaScript pour lancer une recherche et enregistrer ton suivi localement.</noscript>
+</body>
+</html>
