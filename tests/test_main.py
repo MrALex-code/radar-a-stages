@@ -112,7 +112,7 @@ class RadarTests(unittest.TestCase):
 
     @patch("src.main.requests.post")
     def test_discord_batches_respect_total_embed_length(self, post):
-        post.return_value.status_code = 204
+        post.return_value.status_code = 200
         offers = [Offer("S" * 256, f"https://example.com/{i}", "x" * 4096, "T" * 2048)
                   for i in range(3)]
         sent, failed = send_offers("https://discord.com/api/webhooks/1/test", offers)
@@ -164,7 +164,7 @@ class RadarTests(unittest.TestCase):
     def test_run_persists_only_confirmed_batches_and_retries_the_rest(self, fetch, post):
         offers = [Offer(f"Stage {i}", f"https://example.com/{i}", "", "Fixture") for i in range(11)]
         fetch.return_value = offers
-        post.side_effect = [Mock(status_code=204), Mock(status_code=503), Mock(status_code=204)]
+        post.side_effect = [Mock(status_code=200), Mock(status_code=503), Mock(status_code=200)]
         with tempfile.TemporaryDirectory() as directory:
             config = Path(directory) / "config.json"
             seen = Path(directory) / "seen.json"
@@ -182,7 +182,7 @@ class RadarTests(unittest.TestCase):
     @patch("src.main.requests.post")
     def test_only_successfully_delivered_batches_are_marked_seen(self, post):
         first_response = Mock()
-        first_response.status_code = 204
+        first_response.status_code = 200
         second_response = Mock()
         second_response.status_code = 503
         post.side_effect = [first_response, second_response]

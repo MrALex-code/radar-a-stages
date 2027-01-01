@@ -10,9 +10,10 @@ import os
 import sys
 import tempfile
 from dataclasses import dataclass
+from email.message import Message
 from pathlib import Path
 from typing import Any, Iterator
-from urllib.parse import urljoin, urlsplit
+from urllib.parse import parse_qsl, urlencode, urljoin, urlsplit
 
 import feedparser
 import requests
@@ -164,7 +165,15 @@ def read_source(url: str) -> tuple[bytes, str, str | None]:
                 LOGGER.error("Source trop volumineuse (limite : 10 Mio).")
                 raise ValueError("Source trop volumineuse.")
             content.extend(chunk)
-        return bytes(content), response.url, response.encoding
+        # Requests defaults to ISO-8859-1 for text/html without an explicit
+        # charset; let BeautifulSoup detect the document's declared encoding.
+        encoding = response.encoding
+        if encoding and encoding.lower() == "iso-8859-1":
+            content_type = Message()
+            content_type["Content-Type"] = response.headers.get("Content-Type", "")
+            if content_type.get_param("charset") is None:
+                encoding = None
+        return bytes(content), response.url, encoding
 
 
 def fetch_rss(source: dict[str, Any]) -> list[Offer]:
@@ -286,6 +295,10 @@ def embed_batches(offers: list[Offer]) -> Iterator[list[tuple[Offer, dict[str, A
 
 def send_offers(webhook_url: str, offers: list[Offer]) -> tuple[set[str], bool]:
     sent_keys: set[str] = set()
+    # Discord's default wait=false can return success without saving a message.
+    parts = urlsplit(webhook_url)
+    query = [(key, value) for key, value in parse_qsl(parts.query, keep_blank_values=True) if key != "wait"]
+    webhook_url = parts._replace(query=urlencode([*query, ("wait", "true")])).geturl()
     for number, batch in enumerate(embed_batches(offers), start=1):
         try:
             response = requests.post(
@@ -298,7 +311,7 @@ def send_offers(webhook_url: str, offers: list[Offer]) -> tuple[set[str], bool]:
             # Request exceptions can include the secret webhook URL.
             LOGGER.error("Échec d'envoi à Discord (lot %d): %s", number, type(exc).__name__)
             return sent_keys, True
-        if not 200 <= response.status_code < 300:
+        if response.status_code != 200:
             LOGGER.error("Échec d'envoi à Discord (lot %d): HTTP %d", number, response.status_code)
             return sent_keys, True
         sent_keys.update(offer.key for offer, _ in batch)

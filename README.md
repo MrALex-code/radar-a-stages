@@ -34,7 +34,7 @@ Après avoir remplacé les exemples par de vraies sources, vérifiez les sources
 - Les sources sont téléchargées avec un délai d'attente réseau et une limite de 10 Mio pour la réponse finale. Les flux RSS sont analysés avec `feedparser`. Seuls les liens HTTP(S) sont retenus.
 - Les pages `html` sont analysées avec BeautifulSoup ; seuls les liens sélectionnés par `link_selector` sont considérés. Si aucun lien valide et aucun marqueur `empty_selector` n’est trouvé, la source est en échec plutôt que supposée vide. Vérifiez que la page fournit des liens directs accessibles sans JavaScript.
 - Les sources injoignables ou mal formées sont signalées, sans empêcher les autres sources de fonctionner. Un scan quitte avec un code non nul si au moins une source échoue (y compris en simulation) ; les offres des sources saines envoyées et confirmées restent enregistrées. Un flux RSS/Atom valide mais vide, ou une liste HTML explicitement vide, n’est pas un échec.
-- Discord accepte au plus 10 embeds et 6 000 caractères de texte cumulés par requête ; les notifications sont envoyées par lots. Les offres ne sont marquées comme vues qu'après confirmation de Discord.
+- Discord accepte au plus 10 embeds et 6 000 caractères de texte cumulés par requête ; les notifications sont envoyées par lots. Le webhook demande une confirmation explicite de Discord (wait=true) ; seules les offres confirmées sont marquées comme vues. Une réponse HTTP 204 sans confirmation est traitée comme un échec.
 
 ## Développement
 

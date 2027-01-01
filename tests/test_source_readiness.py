@@ -68,7 +68,7 @@ class SourceReadinessTests(unittest.TestCase):
     def test_partial_source_failure_still_sends_and_persists_successful_offers(self, fetch, post):
         offer = Offer("Stage Python", "https://careers.fixture-company.fr/offer/1", "", "Fixture")
         fetch.side_effect = [None, [offer]]
-        post.return_value = Mock(status_code=204)
+        post.return_value = Mock(status_code=200)
         with tempfile.TemporaryDirectory() as d:
             config = self.config(d, [SOURCE, {**SOURCE, "name": "Other"}])
             seen = Path(d) / "seen.json"
